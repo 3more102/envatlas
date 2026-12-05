@@ -1,0 +1,6 @@
+{
+  "name": "envatlas",
+  "version": "0.1.0",
+  "description": "Find missing configuration docs in Python, JavaScript, and TypeScript without reading live dotenv files.",
+  "author": {"name": "3more102", "url": "https://github.com/3more102"}
+}

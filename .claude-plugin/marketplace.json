@@ -1,0 +1,14 @@
+{
+  "name": "envatlas-marketplace",
+  "owner": {
+    "name": "EnvAtlas"
+  },
+  "plugins": [
+    {
+      "name": "envatlas",
+      "source": "./plugins/envatlas",
+      "description": "Map environment-variable references to checked-in setup examples without reading live .env files."
+    }
+  ],
+  "description": "Local developer tools for auditing environment-variable documentation."
+}

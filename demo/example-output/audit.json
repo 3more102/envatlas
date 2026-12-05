@@ -1,0 +1,41 @@
+{
+  "example": ".env.example",
+  "missing_from_example": [
+    "PUBLIC_API_ENDPOINT",
+    "SERVICE_REGION"
+  ],
+  "documented_and_detected": [
+    "APP_PORT"
+  ],
+  "example_only": [
+    "LEGACY_MODE"
+  ],
+  "references": {
+    "APP_PORT": [
+      {
+        "path": "server.py",
+        "line": 3
+      }
+    ],
+    "PUBLIC_API_ENDPOINT": [
+      {
+        "path": "client.ts",
+        "line": 1
+      }
+    ],
+    "SERVICE_REGION": [
+      {
+        "path": "server.py",
+        "line": 4
+      }
+    ]
+  },
+  "dynamic_locations": [
+    {
+      "path": "client.ts",
+      "line": 2
+    }
+  ],
+  "skipped_files": [],
+  "source_budget_reached": false
+}
