@@ -21,6 +21,7 @@ JS_TOKEN = re.compile(
     r"(?P<ignore>\s+|//[^\n]*|/\*[\s\S]*?(?:\*/|$))"
     r"|(?P<literal>\"(?:\\[\s\S]|[^\"\\\n])*\"|'(?:\\[\s\S]|[^'\\\n])*')"
     r"|(?P<template>`(?:\\[\s\S]|[^`\\])*(?:`|$))"
+    r"|(?P<optional>\?\.(?![0-9]))"
     r"|(?P<word>[a-zA-Z_$][a-zA-Z0-9_$]*)|(?P<other>[\s\S])"
 )
 REGEX_TAIL = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-zA-Z]*")
@@ -81,16 +82,22 @@ def js_scan(text):
     tokens = list(js_tokens(text))
     hits, dynamic = [], []
     for i, (value, line, kind) in enumerate(tokens):
-        if kind != "word" or value != "process" or (i and tokens[i-1][0] in (".", "#")):
+        if kind != "word" or value != "process" or (i and tokens[i-1][0] in (".", "?.", "#")):
             continue
-        seq = tokens[i:i+7]
-        if [x[0] for x in seq[:3]] != ["process", ".", "env"]:
+        seq = tokens[i+1:i+8]
+        if len(seq) < 2 or seq[0][0] not in (".", "?.") or seq[1][0] != "env":
             continue
-        if len(seq) >= 5 and seq[3][0] == "." and KEY.fullmatch(seq[4][0]):
-            hits.append((seq[4][0],line))
-        elif (len(seq) >= 6 and seq[3][0] == "[" and seq[5][0] == "]" and
-                seq[4][2] == "literal" and KEY.fullmatch(seq[4][0][1:-1])):
-            hits.append((seq[4][0][1:-1],line))
+        access = seq[2:]
+        if len(access) >= 2 and access[0][0] in (".", "?.") and access[1][2] == "word":
+            key = access[1][0]
+            if KEY.fullmatch(key):
+                hits.append((key, line))
+                continue
+        if access and access[0][0] == "?.":
+            access = access[1:]
+        if (len(access) >= 3 and access[0][0] == "[" and access[2][0] == "]"
+                and access[1][2] == "literal" and KEY.fullmatch(access[1][0][1:-1])):
+            hits.append((access[1][0][1:-1], line))
         else:
             dynamic.append(line)
     return hits, dynamic
