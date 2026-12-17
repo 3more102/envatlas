@@ -92,5 +92,31 @@ obj.process.env.FAKE5;
             self.assertEqual((out/"missing.env.example").read_text(),"PUBLIC_API_ENDPOINT=\nSERVICE_REGION=\n")
 
 
+    def test_js_optional_chains_find_static_names_and_keep_computed_dynamic(self):
+        root = self.repo()
+        (root / ".env.example").write_text("HOST=\nDIRECT=\n", encoding="utf-8")
+        source = (
+            "process.env?.PORT;\n"
+            'process?.env?.["HOST"];\n'
+            "process?.env.REGION;\n"
+            "process.env?.[pickName];\n"
+            "wrapper?.process.env.DEC0Y;\n"
+            "process.env.DIRECT;\n"
+            'const msg = "process?.env.FAKE";\n'
+        )
+        (root / "fixture.ts").write_text(source, encoding="utf-8")
+        subprocess.run(["git", "-C", str(root), "add", ".env.example", "fixture.ts"], check=True)
+        out = root / "report"
+        result = subprocess.run([sys.executable, str(SCRIPT), str(root), "--out", str(out)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads((out / "audit.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["missing_from_example"], ["PORT", "REGION"])
+        self.assertEqual(report["documented_and_detected"], ["DIRECT", "HOST"])
+        self.assertEqual(report["dynamic_locations"], [{"path": "fixture.ts", "line": 4}])
+        self.assertEqual(report["references"]["HOST"], [{"path": "fixture.ts", "line": 2}])
+        self.assertEqual((out / "missing.env.example").read_text(encoding="utf-8"), "PORT=\nREGION=\n")
+
+
 if __name__=="__main__":
     unittest.main()
