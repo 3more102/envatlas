@@ -132,6 +132,30 @@ def read_regular(root, name):
     return raw.decode("utf-8-sig"),len(raw)
 
 
+def example_keys(text):
+    """Collect names only; lines inside quoted values are not declarations."""
+    keys = set()
+    quote = None
+    for line in text.splitlines():
+        if quote is None:
+            match = DECL.match(line)
+            if not match:
+                continue
+            keys.add(match[1])
+            value = line[match.end():].lstrip()
+            if not value or value[0] not in ("'", '"'):
+                continue
+            quote, line = value[0], value[1:]
+        chars = iter(line)
+        for char in chars:
+            if char == '\\':
+                next(chars, None)
+            elif char == quote:
+                quote = None
+                break
+    return keys
+
+
 def audit(root, supplied):
     root=root.resolve()
     tracked=git_names(root)
@@ -146,7 +170,7 @@ def audit(root, supplied):
     keys=set()
     if example:
         contents,_=read_regular(root,example)
-        keys={match[1] for line in contents.splitlines() if (match:=DECL.match(line))}
+        keys=example_keys(contents)
     uses, dynamic, skipped=defaultdict(set), set(), []
     budget=0
     for name in tracked:
