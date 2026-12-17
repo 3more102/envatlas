@@ -67,6 +67,25 @@ obj.process.env.FAKE5;
         with self.assertRaisesRegex(ValueError,"Example must be"):
             a.audit(root,".env")
 
+    def test_multiline_example_values_are_not_declarations(self):
+        root = self.repo()
+        (root / ".env.example").write_text(
+            'DOC="first line\nNEEDED=only an example value\n'
+            'ESCAPED=literal \\" quotation\nMORE=value text\nlast line" # comment\n'
+            "export DESCRIPTION='start\nOTHER=also value text\nend'\n"
+            'PORT=8080\nNOTE=unquoted " quote\nAFTER=\n',
+            encoding="utf-8",
+        )
+        (root / "app.py").write_text(
+            'import os\nos.getenv("NEEDED")\nos.getenv("PORT")\nos.getenv("AFTER")\n',
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "-C", str(root), "add", ".env.example", "app.py"], check=True)
+        report = a.audit(root, None)
+        self.assertEqual(report["missing_from_example"], ["NEEDED"])
+        self.assertEqual(report["documented_and_detected"], ["AFTER", "PORT"])
+        self.assertEqual(report["example_only"], ["DESCRIPTION", "DOC", "NOTE"])
+
     def test_does_not_follow_source_symlinks(self):
         root=self.repo()
         (root/"not-source").write_text('import os\nos.getenv("OUTSIDE")\n')
