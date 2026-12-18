@@ -55,7 +55,8 @@ Reads tracked source paths from the working tree, so local edits to
 tracked files are reflected. Ignores untracked files, credential dotenv
 files, common generated directories, and symlinks. Python recognizes
 ordinary `os.getenv`, `os.environ.get`, and `os.environ[...]` with static
-keys and standard import aliases. JS/TS token scanning recognizes direct
+keys and standard import aliases, and honors Python source encoding declarations.
+JS/TS token scanning recognizes direct
 `process.env.NAME` and quoted bracket access; aliases, optional chaining,
 template interpolation, and framework-specific APIs aren't resolved.
 Python alias analysis does not resolve shadowing. A missing example name
