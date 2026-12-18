@@ -28,13 +28,15 @@ REGEX_TAIL = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-zA-Z]*"
 
 def py_scan(text):
     tree = ast.parse(text)
-    os_alias, get_alias, env_alias = set(), set(), set()
+    os_alias = set()
+    aliases = {key: set() for key in ("getenv", "getenvb", "environ", "environb")}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             os_alias.update(a.asname or a.name for a in node.names if a.name == "os")
         elif isinstance(node, ast.ImportFrom) and node.module == "os" and not node.level:
-            get_alias.update(a.asname or a.name for a in node.names if a.name == "getenv")
-            env_alias.update(a.asname or a.name for a in node.names if a.name == "environ")
+            for alias in node.names:
+                if alias.name in aliases:
+                    aliases[alias.name].add(alias.asname or alias.name)
 
     def name(x, allowed):
         return isinstance(x, ast.Name) and x.id in allowed
@@ -42,20 +44,31 @@ def py_scan(text):
     def os_member(x, member):
         return isinstance(x, ast.Attribute) and x.attr == member and name(x.value, os_alias)
 
-    def environ(x):
-        return name(x, env_alias) or os_member(x, "environ")
+    def from_os(x, member):
+        return name(x, aliases[member]) or os_member(x, member)
 
     locations, dynamic = [], []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and (os_member(node.func, "getenv") or name(node.func, get_alias)
-            or (isinstance(node.func, ast.Attribute) and node.func.attr == "get" and environ(node.func.value))):
-            item = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "key"), None)
-        elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load) and environ(node.value):
-            item = node.slice
+        for suffix, expected_type in (("", str), ("b", bytes)):
+            if isinstance(node, ast.Call) and (
+                    from_os(node.func, "getenv" + suffix) or
+                    (isinstance(node.func, ast.Attribute) and node.func.attr == "get" and
+                     from_os(node.func.value, "environ" + suffix))):
+                item = node.args[0] if node.args else next(
+                    (k.value for k in node.keywords if k.arg == "key"), None)
+                break
+            if (isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load) and
+                    from_os(node.value, "environ" + suffix)):
+                item = node.slice
+                break
         else:
             continue
-        if isinstance(item, ast.Constant) and isinstance(item.value, str) and KEY.fullmatch(item.value):
-            locations.append((item.value, node.lineno))
+
+        key = item.value if isinstance(item, ast.Constant) and isinstance(item.value, expected_type) else ""
+        if isinstance(key, bytes):
+            key = key.decode("ascii") if key.isascii() else ""
+        if KEY.fullmatch(key):
+            locations.append((key, node.lineno))
         else:
             dynamic.append(node.lineno)
     return locations, dynamic
