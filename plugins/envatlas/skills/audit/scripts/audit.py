@@ -46,7 +46,21 @@ def py_scan(text):
         return name(x, env_alias) or os_member(x, "environ")
 
     locations, dynamic = [], []
+
+    def record(item, line):
+        if isinstance(item, ast.Constant) and isinstance(item.value, str) and KEY.fullmatch(item.value):
+            locations.append((item.value, line))
+        else:
+            dynamic.append(line)
+
     for node in ast.walk(tree):
+        if isinstance(node, ast.Compare):
+            # A chained comparison carries each right operand forward as
+            # the next left operand, e.g. low < "KEY" in os.environ.
+            for left, op, right in zip([node.left, *node.comparators], node.ops, node.comparators):
+                if isinstance(op, (ast.In, ast.NotIn)) and environ(right):
+                    record(left, left.lineno)
+            continue
         if isinstance(node, ast.Call) and (os_member(node.func, "getenv") or name(node.func, get_alias)
             or (isinstance(node.func, ast.Attribute) and node.func.attr == "get" and environ(node.func.value))):
             item = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "key"), None)
@@ -54,10 +68,7 @@ def py_scan(text):
             item = node.slice
         else:
             continue
-        if isinstance(item, ast.Constant) and isinstance(item.value, str) and KEY.fullmatch(item.value):
-            locations.append((item.value, node.lineno))
-        else:
-            dynamic.append(node.lineno)
+        record(item, node.lineno)
     return locations, dynamic
 
 
