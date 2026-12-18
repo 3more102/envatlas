@@ -18,7 +18,7 @@ FILE_LIMIT = 512 * 1024
 PROJECT_LIMIT = 32 * 1024 * 1024
 FILE_COUNT = 10000
 JS_TOKEN = re.compile(
-    r"(?P<ignore>\s+|//[^\n]*|/\*[\s\S]*?(?:\*/|$))"
+    r"(?P<ignore>\s+|//[^\r\n\u2028\u2029]*|/\*[\s\S]*?(?:\*/|$))"
     r"|(?P<literal>\"(?:\\[\s\S]|[^\"\\\n])*\"|'(?:\\[\s\S]|[^'\\\n])*')"
     r"|(?P<template>`(?:\\[\s\S]|[^`\\])*(?:`|$))"
     r"|(?P<word>[a-zA-Z_$][a-zA-Z0-9_$]*)|(?P<other>[\s\S])"
@@ -61,6 +61,9 @@ def py_scan(text):
     return locations, dynamic
 
 
+JS_LINE_BREAK = re.compile(r"\r\n|[\r\n\u2028\u2029]")
+
+
 def js_tokens(text):
     pos, line, prior = 0, 1, ""
     while pos < len(text):
@@ -73,7 +76,7 @@ def js_tokens(text):
         if kind != "ignore":
             yield value, line, kind
             prior = value
-        line += value.count("\n")
+        line += sum(1 for _ in JS_LINE_BREAK.finditer(value))
         pos += len(value)
 
 
