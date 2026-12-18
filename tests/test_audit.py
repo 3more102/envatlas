@@ -36,6 +36,22 @@ text = 'config.getenv("NO2")'
         self.assertEqual(set(hits),{("FOO",3),("BAR",4),("ZED",5)})
         self.assertEqual(dyn,[6])
 
+    def test_python_membership_reads_both_aliased_and_direct_mappings(self):
+        source = """import os as operating
+from os import environ as env
+if "FEATURE" in operating.environ:
+    pass
+if "OPTIONAL" not in env:
+    pass
+valid = lower < "RUNTIME" in env
+dynamic = chosen_name in env
+not_environment = "IGNORED" in {"IGNORED": 1}
+reverse = env in ("NOT_A_KEY",)
+"""
+        hits, dynamic = a.py_scan(source)
+        self.assertEqual(set(hits), {("FEATURE", 3), ("OPTIONAL", 5), ("RUNTIME", 7)})
+        self.assertEqual(dynamic, [8])
+
     def test_js_dot_bracket_and_dynamic(self):
         src='''const a = process.env.WORKER_ID;
 const b = process.env["STATIC"];
