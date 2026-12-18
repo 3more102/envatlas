@@ -114,7 +114,7 @@ def git_names(root):
     return sorted(set(os.fsdecode(p) for p in raw.split(b"\0") if p))
 
 
-def read_regular(root, name):
+def read_regular(root, name, *, source_bytes=False):
     path=Path(name)
     if path.is_absolute() or ".." in path.parts or not name.isprintable():
         raise ValueError("Unsupported path")
@@ -129,7 +129,8 @@ def read_regular(root, name):
         raw=handle.read(FILE_LIMIT+1)
     if len(raw)>FILE_LIMIT:
         raise ValueError("File exceeds 512 KiB")
-    return raw.decode("utf-8-sig"),len(raw)
+    # Keep Python source bytes intact for the AST parser's encoding detection.
+    return (raw if source_bytes else raw.decode("utf-8-sig")),len(raw)
 
 
 def audit(root, supplied):
@@ -155,11 +156,12 @@ def audit(root, supplied):
                 any(part in EXCLUDED for part in path.parts[:-1])):
             continue
         try:
-            content,size=read_regular(root,name)
+            python_source=path.suffix.lower()==".py"
+            content,size=read_regular(root,name,source_bytes=python_source)
             budget+=size
             if budget>PROJECT_LIMIT:
                 break
-            hits, uncertain=(py_scan if path.suffix.lower()==".py" else js_scan)(content)
+            hits, uncertain=(py_scan if python_source else js_scan)(content)
             for key,line in hits:
                 uses[key].add((name,line))
             dynamic.update((name,line) for line in uncertain)

@@ -79,6 +79,29 @@ obj.process.env.FAKE5;
         self.assertEqual(r["skipped_files"],["link.py"])
         self.assertEqual(r["references"],{})
 
+    def test_cli_honors_python_source_encoding_and_skips_invalid_source(self):
+        root=self.repo()
+        (root/".env.example").write_text("LEGACY_REGION=\n")
+        (root/"legacy.py").write_bytes(
+            '#!/usr/bin/env python3\n# coding: latin-1\nimport os\n'
+            '# café\nos.getenv("LEGACY_REGION")\nos.getenv("LEGACY_MODE")\n'.encode("latin-1")
+        )
+        (root/"unicode.py").write_bytes(
+            'import os\nos.getenv("UTF8_REGION")\n'.encode("utf-8-sig")
+        )
+        (root/"invalid.py").write_bytes(
+            b'# coding: invalid_codec\nimport os\nos.getenv("MUST_NOT_READ")\n'
+        )
+        subprocess.run(["git","-C",str(root),"add","--","."],check=True)
+        out=root/"report"
+        subprocess.run([sys.executable,str(SCRIPT),str(root),"--out",str(out)],check=True)
+        report=json.loads((out/"audit.json").read_text())
+        self.assertEqual(report["documented_and_detected"],["LEGACY_REGION"])
+        self.assertEqual(report["missing_from_example"],["LEGACY_MODE","UTF8_REGION"])
+        self.assertEqual(report["references"]["LEGACY_REGION"],[{"path":"legacy.py","line":5}])
+        self.assertEqual(report["references"]["UTF8_REGION"],[{"path":"unicode.py","line":2}])
+        self.assertEqual(report["skipped_files"],["invalid.py"])
+
     def test_packaged_example_cli(self):
         with tempfile.TemporaryDirectory() as temp:
             out=Path(temp)/"report"
