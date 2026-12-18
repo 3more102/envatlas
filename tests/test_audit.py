@@ -36,6 +36,33 @@ text = 'config.getenv("NO2")'
         self.assertEqual(set(hits),{("FOO",3),("BAR",4),("ZED",5)})
         self.assertEqual(dyn,[6])
 
+    def test_binary_python_api_reports_literal_ascii_names_without_values(self):
+        root = self.repo()
+        (root/".env.example").write_text("KNOWN=fixture-value\n")
+        (root/"bytes_config.py").write_text(
+            'import os as config\n'
+            'from os import environb as env, getenvb as read\n'
+            'config.getenvb(b"KNOWN", b"fixture-default")\n'
+            'read(key=b"REGION")\n'
+            'env.get(b"MODE")\n'
+            'config.environb[b"WORKERS"]\n'
+            'env[key]\n'
+            'env[b"NO\\xff"]\n'
+            'env[b"WRITE_ONLY"] = b"fixture-write"\n'
+            'read("THIS_IS_NOT_BYTES")\n'
+            'config.getenv(b"NOT_A_TEXT_KEY")\n')
+        subprocess.run(["git", "-C", str(root), "add", ".env.example", "bytes_config.py"], check=True)
+        out = root/"audit-report"
+        subprocess.run([sys.executable, str(SCRIPT), str(root), "--out", str(out)], check=True)
+        output = (out/"audit.json").read_text()
+        report = json.loads(output)
+        self.assertEqual(report["documented_and_detected"], ["KNOWN"])
+        self.assertEqual(report["missing_from_example"], ["MODE", "REGION", "WORKERS"])
+        self.assertEqual(report["references"]["WORKERS"], [{"path": "bytes_config.py", "line": 6}])
+        self.assertEqual([x["line"] for x in report["dynamic_locations"]], [7, 8, 10, 11])
+        for forbidden in ("fixture-default", "fixture-value", "fixture-write", "WRITE_ONLY"):
+            self.assertNotIn(forbidden, output)
+
     def test_js_dot_bracket_and_dynamic(self):
         src='''const a = process.env.WORKER_ID;
 const b = process.env["STATIC"];
