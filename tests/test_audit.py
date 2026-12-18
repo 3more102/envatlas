@@ -36,6 +36,27 @@ text = 'config.getenv("NO2")'
         self.assertEqual(set(hits),{("FOO",3),("BAR",4),("ZED",5)})
         self.assertEqual(dyn,[6])
 
+    def test_python_augmented_environment_assignment_reads_existing_value(self):
+        root=self.repo()
+        (root/".env.example").write_text("PATH=placeholder\n")
+        source=("import os as conf\n"
+                "from os import environ as env\n"
+                'conf.environ["PATH"] += ":bin"\n'
+                'env["LABEL"] *= 2\n'
+                'env[key] += suffix\n'
+                'env["WRITE_ONLY"] = "new"\n'
+                'del env["DELETE_ONLY"]\n')
+        (root/"server.py").write_text(source)
+        subprocess.run(["git","-C",str(root),"add",".env.example","server.py"],check=True)
+        result=a.audit(root,None)
+        self.assertEqual(result["documented_and_detected"],["PATH"])
+        self.assertEqual(result["missing_from_example"],["LABEL"])
+        self.assertEqual(result["references"],{
+            "LABEL":[{"path":"server.py","line":4}],
+            "PATH":[{"path":"server.py","line":3}],
+        })
+        self.assertEqual(result["dynamic_locations"],[{"path":"server.py","line":5}])
+
     def test_js_dot_bracket_and_dynamic(self):
         src='''const a = process.env.WORKER_ID;
 const b = process.env["STATIC"];

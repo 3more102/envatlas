@@ -29,8 +29,12 @@ REGEX_TAIL = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-zA-Z]*"
 def py_scan(text):
     tree = ast.parse(text)
     os_alias, get_alias, env_alias = set(), set(), set()
+    # An augmented assignment reads its target before storing the result.
+    augmented_targets = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
+        if isinstance(node, ast.AugAssign):
+            augmented_targets.add(node.target)
+        elif isinstance(node, ast.Import):
             os_alias.update(a.asname or a.name for a in node.names if a.name == "os")
         elif isinstance(node, ast.ImportFrom) and node.module == "os" and not node.level:
             get_alias.update(a.asname or a.name for a in node.names if a.name == "getenv")
@@ -50,7 +54,8 @@ def py_scan(text):
         if isinstance(node, ast.Call) and (os_member(node.func, "getenv") or name(node.func, get_alias)
             or (isinstance(node.func, ast.Attribute) and node.func.attr == "get" and environ(node.func.value))):
             item = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "key"), None)
-        elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load) and environ(node.value):
+        elif (isinstance(node, ast.Subscript) and environ(node.value) and
+              (isinstance(node.ctx, ast.Load) or node in augmented_targets)):
             item = node.slice
         else:
             continue
