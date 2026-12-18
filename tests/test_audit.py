@@ -50,6 +50,13 @@ obj.process.env.FAKE5;
         self.assertEqual(hits,[("WORKER_ID",1),("STATIC",2)])
         self.assertEqual(dyn,[3])
 
+    def test_javascript_ecmascript_line_terminators(self):
+        src = ("// process.env.FAKE\rconst a = process.env.CR;\r\n"
+               "// skip\u2028const b = process.env.LS;\u2029"
+               "/* before\r\nafter */ const c = process.env.PS;\n"
+               "const d = process.env[key];")
+        self.assertEqual(a.js_scan(src), ([("CR", 2), ("LS", 4), ("PS", 6)], [7]))
+
     def test_main_comparison_never_reports_values_or_live_dotenv(self):
         root=self.repo()
         (root/".env.example").write_text("PORT=example-value-not-for-report\nOLD=\n")
