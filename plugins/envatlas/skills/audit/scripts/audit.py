@@ -87,12 +87,19 @@ def js_scan(text):
         if [x[0] for x in seq[:3]] != ["process", ".", "env"]:
             continue
         if len(seq) >= 5 and seq[3][0] == "." and KEY.fullmatch(seq[4][0]):
-            hits.append((seq[4][0],line))
+            key, end = seq[4][0], i + 5
         elif (len(seq) >= 6 and seq[3][0] == "[" and seq[5][0] == "]" and
                 seq[4][2] == "literal" and KEY.fullmatch(seq[4][0][1:-1])):
-            hits.append((seq[4][0][1:-1],line))
+            key, end = seq[4][0][1:-1], i + 6
         else:
             dynamic.append(line)
+            continue
+        # A plain assignment writes the key without reading its old value.
+        # Keep comparison operators (==/===) and read-modify-write operators.
+        if end < len(tokens) and tokens[end][0] == "=":
+            if end + 1 == len(tokens) or tokens[end + 1][0] != "=":
+                continue
+        hits.append((key, line))
     return hits, dynamic
 
 
