@@ -21,7 +21,7 @@ JS_TOKEN = re.compile(
     r"(?P<ignore>\s+|//[^\n]*|/\*[\s\S]*?(?:\*/|$))"
     r"|(?P<literal>\"(?:\\[\s\S]|[^\"\\\n])*\"|'(?:\\[\s\S]|[^'\\\n])*')"
     r"|(?P<template>`(?:\\[\s\S]|[^`\\])*(?:`|$))"
-    r"|(?P<word>[a-zA-Z_$][a-zA-Z0-9_$]*)|(?P<other>[\s\S])"
+    r"|(?P<word>[a-zA-Z_$][a-zA-Z0-9_$]*)|(?P<arrow>=>)|(?P<other>[\s\S])"
 )
 REGEX_TAIL = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-zA-Z]*")
 

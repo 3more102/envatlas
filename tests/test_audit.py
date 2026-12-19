@@ -50,6 +50,23 @@ obj.process.env.FAKE5;
         self.assertEqual(hits,[("WORKER_ID",1),("STATIC",2)])
         self.assertEqual(dyn,[3])
 
+    def test_js_regex_arrow_body_not_environment_reads(self):
+        cases = [
+            ("const re = () => /process.env.PLACEHOLDER/;\n"
+             "process.env.ACTUAL;", [("ACTUAL", 2)]),
+            ("const fn = x => /* note */ /[a/]+process.env.PLACEHOLDER/i.test(x); "
+             'process.env["ACTUAL"];', [("ACTUAL", 1)]),
+            ("const fn = x =>\n/process.env.PLACEHOLDER/.test(x + process.env.ACTUAL);",
+             [("ACTUAL", 2)]),
+            ("const fn = x => x / process.env.SCALE / 2;", [("SCALE", 1)]),
+            ("const fn = x => process.env.DIRECT;", [("DIRECT", 1)]),
+            ("const ok = process.env.MIN >= process.env.ACTUAL;",
+             [("MIN", 1), ("ACTUAL", 1)]),
+        ]
+        for source, expected in cases:
+            with self.subTest(source=source):
+                self.assertEqual(a.js_scan(source), (expected, []))
+
     def test_main_comparison_never_reports_values_or_live_dotenv(self):
         root=self.repo()
         (root/".env.example").write_text("PORT=example-value-not-for-report\nOLD=\n")
