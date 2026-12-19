@@ -56,7 +56,9 @@ tracked files are reflected. Ignores untracked files, credential dotenv
 files, common generated directories, and symlinks. Python recognizes
 ordinary `os.getenv`, `os.environ.get`, and `os.environ[...]` with static
 keys and standard import aliases. JS/TS token scanning recognizes direct
-`process.env.NAME` and quoted bracket access; aliases, optional chaining,
+`process.env.NAME` and quoted bracket access. Plain assignments to those
+locations do not count as reads; comparisons and compound assignments do.
+Aliases, optional chaining,
 template interpolation, and framework-specific APIs aren't resolved.
 Python alias analysis does not resolve shadowing. A missing example name
 is not proof it is required, and an example-only name is not proof it is
